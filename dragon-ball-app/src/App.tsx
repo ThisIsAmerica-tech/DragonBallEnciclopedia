@@ -7,20 +7,21 @@ import {
 import { type Character } from './components/types';
 import CharacterCard from './components/CharacterCard';
 import CharacterDetailModal from './components/CharacterDetailModal';
+// 👇 1. Importamos tu nuevo componente
+import AlignmentFilter from './components/AlignmentFilter';
 
-// 1. CREAMOS EL TEMA VISUAL (Colores de Dragon Ball y Modo Oscuro)
 const dbzTheme = createTheme({
   palette: {
-    mode: 'dark', // Fondo oscuro elegante
+    mode: 'dark', 
     primary: {
-      main: '#FF6C00', // Naranja Dragon Ball
+      main: '#FF6C00', 
     },
     secondary: {
-      main: '#0047AB', // Azul de los trajes
+      main: '#0047AB', 
     },
     background: {
-      default: '#121212', // Color del fondo de la página
-      paper: '#1E1E1E',   // Color del fondo de las tarjetas y modales
+      default: '#121212', 
+      paper: '#1E1E1E',   
     },
   },
 });
@@ -29,14 +30,14 @@ export default function App() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedCharacter, setSelectedCharacter] = useState<Character | null>(null);
-  
-  // 2. NUEVO ESTADO: Guarda lo que el usuario escribe en el buscador
   const [searchTerm, setSearchTerm] = useState<string>('');
+  
+  // 👇 2. NUEVO ESTADO: Guarda el botón seleccionado (Inicia en "Todos")
+  const [filterType, setFilterType] = useState<string>('Todos');
 
   useEffect(() => {
     const fetchCharacters = async () => {
       try {
-        // Aumentamos a 50 personajes para tener más variedad al buscar
         const response = await fetch('https://dragonball-api.com/api/characters?limit=50');
         const data = await response.json();
         setCharacters(data.items); 
@@ -50,14 +51,26 @@ export default function App() {
     fetchCharacters();
   }, []);
 
-  // 3. LÓGICA DE FILTRADO: Filtra la lista según lo escrito (ignorando mayúsculas)
-  const filteredCharacters = characters.filter((char) =>
-    char.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // 👇 3. LÓGICA DE FILTRADO AVANZADO (Buscador + Bando)
+  const filteredCharacters = characters.filter((char) => {
+    // Filtro 1: Que coincida con el texto
+    const matchesSearch = char.name.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    // Filtro 2: Que coincida con el bando usando la propiedad "affiliation" de la API
+    let matchesAlignment = true; // Por defecto asumimos que pasa
+    
+    if (filterType === 'Buenos') {
+      matchesAlignment = char.affiliation === 'Z Fighter' || char.affiliation === 'Earthling';
+    } else if (filterType === 'Villanos') {
+      matchesAlignment = char.affiliation === 'Villain' || char.affiliation === 'Army of Frieza' || char.affiliation === 'Red Ribbon Army';
+    }
+
+    // El personaje solo se muestra si pasa AMBOS filtros
+    return matchesSearch && matchesAlignment;
+  });
 
   if (isLoading) {
     return (
-      // Aplicamos el tema oscuro a la pantalla de carga también
       <ThemeProvider theme={dbzTheme}>
         <CssBaseline />
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
@@ -68,19 +81,17 @@ export default function App() {
   }
 
   return (
-    // Envolvemos toda la app en el Tema que creamos arriba
     <ThemeProvider theme={dbzTheme}>
-      <CssBaseline /> {/* Esto resetea los márgenes y pinta el fondo oscuro */}
+      <CssBaseline /> 
       
       <Container sx={{ py: 4, minHeight: '100vh' }}>
         
-        {/* ENCABEZADO Y BUSCADOR (Dentro de una caja resaltada) */}
         <Paper elevation={4} sx={{ p: 4, mb: 5, textAlign: 'center', borderRadius: 3 }}>
           <Typography variant="h3" gutterBottom color="primary" sx={{ fontWeight: '900', textTransform: 'uppercase' }}>
             Enciclopedia Z
           </Typography>
           <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 3 }}>
-            Busca el nombre de un guerrero para revelar su información clasificada
+            Busca un guerrero o fíltralos por su bando
           </Typography>
           
           <TextField 
@@ -88,49 +99,37 @@ export default function App() {
             variant="outlined"
             placeholder="Ejemplo: Goku, Vegeta, Freezer..."
             value={searchTerm}
-            // Cada vez que se teclea, se actualiza el estado de búsqueda
             onChange={(e) => setSearchTerm(e.target.value)}
-            sx={{ maxWidth: 500 }}
+            sx={{ maxWidth: 500, mb: 3 }} // Añadimos margen inferior para separarlo de los botones
             color="primary"
+          />
+
+          {/* 👇 4. INSERTAMOS EL NUEVO COMPONENTE */}
+          <AlignmentFilter 
+            filterType={filterType} 
+            onFilterChange={setFilterType} 
           />
         </Paper>
 
-        {/* 4. RENDERIZADO CONDICIONAL: ¿Mostrar personajes o mensaje de espera? */}
-        {searchTerm.trim() === '' ? (
-          
-          // CASO A: El buscador está vacío
-          <Box sx={{ textAlign: 'center', mt: 8, opacity: 0.6 }}>
-            <Typography variant="h5" sx={{ mb: 1 }}>El radar del dragón está inactivo...</Typography>
-            <Typography variant="body1">Ingresa un nombre en el buscador de arriba para localizar personajes.</Typography>
-          </Box>
-          
-        ) : (
-          
-          // CASO B: El usuario escribió algo
-          <Grid container spacing={3}>
-            {filteredCharacters.length > 0 ? (
-              // Si hay coincidencias, dibujamos las tarjetas
-              filteredCharacters.map((char) => (
-                <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={char.id}>
-                  <CharacterCard 
-                    character={char} 
-                    onSelect={(personaje) => setSelectedCharacter(personaje)} 
-                  />
-                </Grid>
-              ))
-            ) : (
-              // Si escribió un nombre que no existe en la API
-              <Box sx={{ width: '100%', textAlign: 'center', mt: 6 }}>
-                <Typography variant="h6" color="error">
-                  No se detectó ningún nivel de Ki con ese nombre. Intenta con otro.
-                </Typography>
-              </Box>
-            )}
-          </Grid>
-          
-        )}
+        <Grid container spacing={3}>
+          {filteredCharacters.length > 0 ? (
+            filteredCharacters.map((char) => (
+              <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={char.id}>
+                <CharacterCard 
+                  character={char} 
+                  onSelect={(personaje) => setSelectedCharacter(personaje)} 
+                />
+              </Grid>
+            ))
+          ) : (
+            <Box sx={{ width: '100%', textAlign: 'center', mt: 6 }}>
+              <Typography variant="h6" color="error">
+                No se detectaron niveles de Ki con esos filtros.
+              </Typography>
+            </Box>
+          )}
+        </Grid>
 
-        {/* El Modal Secundario sigue funcionando igual */}
         <CharacterDetailModal 
           character={selectedCharacter} 
           open={selectedCharacter !== null}
